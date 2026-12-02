@@ -26,12 +26,6 @@ def _render_question_pills(dataset: DatasetSpec, can_chat: bool) -> None:
     )
 
 
-def render_suggestions(dataset: DatasetSpec, can_chat: bool) -> None:
-    """Render a compact suggestions block after the conversation has started."""
-    with st.expander("Suggested questions", icon=":material/lightbulb:"):
-        _render_question_pills(dataset, can_chat)
-
-
 def render_onboarding(dataset: DatasetSpec, can_chat: bool) -> None:
     """Render the dataset card, suggested questions, and workflow guidance."""
     with st.container(border=True):

@@ -13,7 +13,7 @@ from ..logging_config import get_logger
 from ..pipeline import PipelineError, ask_database
 from ..schema import SchemaError
 from ..ui import escape_currency, render_result_card, render_schema_context, render_sql
-from .onboarding import render_onboarding, render_suggestions
+from .onboarding import render_onboarding
 
 logger = get_logger("chat")
 
@@ -106,6 +106,8 @@ def render_chat(
     """Render the conversation and handle the next turn."""
     st.session_state.setdefault("messages", [])
 
+    render_onboarding(dataset, can_chat)
+
     for message in st.session_state.messages:
         if message["role"] == "assistant" and not message.get("message_id"):
             message["message_id"] = uuid.uuid4().hex
@@ -116,11 +118,6 @@ def render_chat(
                 render_sql(message["sql"])
                 if message.get("schema_chunks"):
                     render_schema_context(message["schema_chunks"])
-
-    if not st.session_state.messages:
-        render_onboarding(dataset, can_chat)
-    else:
-        render_suggestions(dataset, can_chat)
 
     pending_prompt = st.session_state.pop("pending_prompt", None)
     if pending_prompt:

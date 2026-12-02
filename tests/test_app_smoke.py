@@ -172,6 +172,8 @@ def test_pending_suggestions_run_and_templates_remain(monkeypatch):
     assert app.chat_input
     assert any("answered: First template" in str(markdown.value) for markdown in app.markdown)
     assert any(group.label == "Suggested questions" for group in app.button_group)
+    assert any("Sales (single table)" in str(item.value) for item in app.subheader)
+    assert any("**Try these**" in str(markdown.value) for markdown in app.markdown)
     assert all(
         "answered:" not in str(getattr(child, "value", ""))
         for child in app.status[0].children.values()
@@ -195,3 +197,5 @@ def test_pending_suggestions_run_and_templates_remain(monkeypatch):
         for markdown in second.markdown
     )
     assert any(group.label == "Suggested questions" for group in second.button_group)
+    assert any("Sales (single table)" in str(item.value) for item in second.subheader)
+    assert any("**Try these**" in str(markdown.value) for markdown in second.markdown)
