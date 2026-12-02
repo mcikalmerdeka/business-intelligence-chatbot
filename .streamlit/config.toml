@@ -1,0 +1,50 @@
+[theme]
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+linkUnderline = false
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+headingFontSizes = ["38px", "28px", "22px", "18px", "16px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 500, 500]
+chartCategoricalColors = ["#1D4ED8", "#B45309", "#0F766E", "#BE123C", "#4D7C0F", "#6D28D9", "#0891B2"]
+
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#FAF8F3"
+secondaryBackgroundColor = "#F1EDE4"
+textColor = "#17181C"
+linkColor = "#1D4ED8"
+borderColor = "#DFD9CC"
+dataframeBorderColor = "#DFD9CC"
+dataframeHeaderBackgroundColor = "#F1EDE4"
+greenColor = "#15803D"
+redColor = "#B91C1C"
+orangeColor = "#B45309"
+blueColor = "#1D4ED8"
+violetColor = "#6D28D9"
+grayColor = "#57534E"
+
+[theme.dark]
+primaryColor = "#2F5FD0"
+backgroundColor = "#0E1116"
+secondaryBackgroundColor = "#171B22"
+textColor = "#E8E6DF"
+linkColor = "#8FB4FF"
+borderColor = "#2E3540"
+dataframeBorderColor = "#2E3540"
+dataframeHeaderBackgroundColor = "#171B22"
+greenColor = "#4ADE80"
+redColor = "#F87171"
+orangeColor = "#FBBF24"
+blueColor = "#78A6FF"
+violetColor = "#A78BFA"
+grayColor = "#A8A29E"
+
+[theme.light.sidebar]
+backgroundColor = "#F1EDE4"
+
+[theme.dark.sidebar]
+backgroundColor = "#0A0D12"

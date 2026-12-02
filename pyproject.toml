@@ -1,19 +1,32 @@
 [project]
 name = "business-intelligence-chatbot-with-langchain"
 version = "0.1.0"
-description = "Add your description here"
+description = "Natural-language analytics over PostgreSQL with a Streamlit chat UI."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "faiss-cpu>=1.13.2",
-    "langchain>=1.2.3",
     "langchain-anthropic>=1.3.1",
     "langchain-community>=0.4.1",
+    "langchain-core>=1.2.7",
     "langchain-openai>=1.1.7",
-    "numpy>=2.4.1",
-    "openai>=2.15.0",
+    "langchain-text-splitters>=1.1.0",
     "pandas>=2.3.3",
     "psycopg2-binary>=2.9.11",
     "python-dotenv>=1.2.1",
     "streamlit>=1.52.2",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
