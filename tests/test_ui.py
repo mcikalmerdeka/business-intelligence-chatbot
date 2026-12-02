@@ -39,3 +39,15 @@ def test_chart_spec_line_for_year():
 
 def test_chart_spec_none_for_single_numeric_column():
     assert chart_spec(pd.DataFrame({"revenue": [10.0, 20.0]})) is None
+
+
+def test_result_dataframe_handles_duplicate_columns():
+    result = QueryResult(
+        columns=("id", "id"),
+        rows=((1, 2),),
+        row_count=1,
+        truncated=False,
+        duration_ms=5,
+    )
+    frame = result_dataframe(result)
+    assert list(frame.columns) == ["id", "id_1"]

@@ -27,6 +27,22 @@ def test_validate_accepts_read_only_sql(sql):
 @pytest.mark.parametrize(
     "sql",
     [
+        r"SELECT E'\''; SELECT 2 AS hidden; --'",
+        r"SELECT E'\\'; SELECT 2 AS hidden; --'",
+    ],
+)
+def test_validate_rejects_escape_string_multi_statement(sql):
+    with pytest.raises(UnsafeQueryError):
+        validate_read_only(sql)
+
+
+def test_validate_accepts_escape_string():
+    validate_read_only(r"SELECT E'normal' AS note")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
         "",
         "DELETE FROM sales.sales",
         "UPDATE sales.sales SET status = 'x'",

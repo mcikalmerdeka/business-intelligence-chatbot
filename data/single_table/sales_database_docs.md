@@ -24,7 +24,7 @@ line, and the data covers orders placed between 2003 and 2005.
 | PRICEEACH | FLOAT | Unit price in USD. |
 | ORDERLINENUMBER | INTEGER | Line number within the order. |
 | SALES | FLOAT | Line revenue in USD. Equals QUANTITYORDERED * PRICEEACH. |
-| ORDERDATE | DATE | Date the order was placed. |
+| ORDERDATE | VARCHAR | Date/time string such as `2/24/2003 0:00`. Cast with `ORDERDATE::date` (or `TO_DATE(ORDERDATE, 'MM/DD/YYYY HH24:MI')`) before date functions. |
 | STATUS | VARCHAR | Order status: Shipped, Resolved, Cancelled, On Hold, In Process, Disputed. |
 | QTR_ID | INTEGER | Quarter of the year (1-4). |
 | MONTH_ID | INTEGER | Month of the year (1-12). |
@@ -55,8 +55,10 @@ line, and the data covers orders placed between 2003 and 2005.
 - `SALES` is already line revenue. Do not multiply by quantity again.
 - `YEAR_ID`, `MONTH_ID`, and `QTR_ID` are numeric helpers. Use them directly
   instead of parsing `ORDERDATE` when grouping by year, month, or quarter.
-- `ORDERDATE` is a date column; use `DATE_TRUNC` or `EXTRACT` for finer
-  time grouping.
+- `ORDERDATE` is stored as text in databases created before the revamp. Cast it
+  with `ORDERDATE::date` or `TO_DATE(ORDERDATE, 'MM/DD/YYYY HH24:MI')` before
+  using `DATE_TRUNC` or `EXTRACT`. The cast also works when the column is a
+  timestamp.
 - Revenue questions should normally filter out `STATUS = 'Cancelled'` unless
   the user explicitly asks about cancellations.
 - Always schema-qualify the table as `sales.sales`.

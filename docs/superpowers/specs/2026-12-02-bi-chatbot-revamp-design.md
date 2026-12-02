@@ -403,6 +403,7 @@ This is defense in depth: the validator blocks writes before execution, and the 
 Masking:
 
 - Single-quoted strings, including doubled `''` escapes.
+- PostgreSQL escape strings (`E'...'` / `e'...'`) with backslash escapes, and Unicode escape strings (`U&'...'`).
 - Double-quoted identifiers.
 - Dollar-quoted strings (`$$...$$`, `$tag$...$tag$`).
 - `--` line comments and `/* ... */` block comments.

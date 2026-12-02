@@ -45,7 +45,7 @@ class FakeConnection:
 def test_execute_is_read_only_and_truncates(monkeypatch):
     cursor = FakeCursor(rows=[(1, 2), (3, 4), (5, 6)])
     connection = FakeConnection(cursor)
-    monkeypatch.setattr(database.psycopg2, "connect", lambda dsn: connection)
+    monkeypatch.setattr(database.psycopg2, "connect", lambda dsn, **kwargs: connection)
 
     result = execute_read_only("postgresql://test", "SELECT 1", row_limit=2)
 
@@ -62,7 +62,7 @@ def test_execute_is_read_only_and_truncates(monkeypatch):
 def test_execute_wraps_database_errors(monkeypatch):
     cursor = FakeCursor(rows=[])
     connection = FakeConnection(cursor)
-    monkeypatch.setattr(database.psycopg2, "connect", lambda dsn: connection)
+    monkeypatch.setattr(database.psycopg2, "connect", lambda dsn, **kwargs: connection)
 
     def boom(sql, params=None):
         raise psycopg2.OperationalError("boom")
@@ -80,7 +80,39 @@ def test_execute_requires_dsn():
         execute_read_only(None, "SELECT 1")
 
 
+def test_cleanup_failure_does_not_mask_result(monkeypatch):
+    cursor = FakeCursor(rows=[(1, 2)])
+    connection = FakeConnection(cursor)
+
+    def broken_rollback():
+        raise psycopg2.OperationalError("connection lost")
+
+    connection.rollback = broken_rollback
+    monkeypatch.setattr(database.psycopg2, "connect", lambda dsn, **kwargs: connection)
+
+    result = execute_read_only("postgresql://test", "SELECT 1")
+
+    assert result.row_count == 1
+
+
+def test_execute_passes_connect_timeout(monkeypatch):
+    captured = {}
+    cursor = FakeCursor(rows=[(1, 2)])
+    connection = FakeConnection(cursor)
+
+    def connect(dsn, **kwargs):
+        captured.update(kwargs)
+        return connection
+
+    monkeypatch.setattr(database.psycopg2, "connect", connect)
+
+    execute_read_only("postgresql://test", "SELECT 1")
+
+    assert captured["connect_timeout"] == 10
+
+
 def test_check_connection_reports_failure():
     status = database.check_connection(None)
     assert status.ok is False
     assert "DATABASE_URL" in status.message
+

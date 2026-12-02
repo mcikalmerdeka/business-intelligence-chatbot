@@ -34,6 +34,10 @@ class PipelineError(Exception):
 class SQLGenerationError(PipelineError):
     """Raised when the model cannot produce a valid read-only query."""
 
+    def __init__(self, message: str, *, sql: str | None = None) -> None:
+        super().__init__(message)
+        self.sql = sql
+
 
 @dataclass(frozen=True)
 class PipelineResult:
@@ -159,12 +163,12 @@ def generate_sql(
     response = model.invoke(messages)
     sql = clean_sql(_response_text(response))
     if not sql:
-        raise SQLGenerationError("The model returned an empty SQL response.")
+        raise SQLGenerationError("The model returned an empty SQL response.", sql=sql or None)
 
     try:
         validate_read_only(sql)
     except UnsafeQueryError as exc:
-        raise SQLGenerationError(f"The generated SQL was rejected: {exc}") from exc
+        raise SQLGenerationError(f"The generated SQL was rejected: {exc}", sql=sql) from exc
 
     return sql
 
@@ -260,6 +264,7 @@ def ask_database(
     query_result: QueryResult | None = None
     sql = ""
     last_error: str | None = None
+    last_sql: str | None = None
 
     for attempt in (1, 2):
         _status(on_status, "Writing SQL" if attempt == 1 else "Repairing SQL")
@@ -277,11 +282,13 @@ def ask_database(
             break
         except (SQLGenerationError, QueryExecutionError) as exc:
             last_error = str(exc)
+            last_sql = getattr(exc, "sql", None) or sql or None
             logger.warning("SQL attempt %d failed: %s", attempt, last_error)
             if attempt == 2:
                 raise SQLGenerationError(
                     "I could not produce a valid query after two attempts. "
-                    f"{last_error}"
+                    f"{last_error}",
+                    sql=last_sql,
                 ) from exc
 
     if query_result is None:

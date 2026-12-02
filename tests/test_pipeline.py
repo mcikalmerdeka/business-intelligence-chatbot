@@ -103,7 +103,7 @@ def test_two_failures_raise(monkeypatch):
     sql_model = FakeChatModel(["DELETE FROM sales.sales", "DROP TABLE sales.sales"])
     monkeypatch.setattr(pipeline, "execute_read_only", lambda dsn, sql: result())
 
-    with pytest.raises(SQLGenerationError):
+    with pytest.raises(SQLGenerationError) as exc_info:
         ask_database(
             "How many?",
             dataset=DATASETS["sales"],
@@ -113,6 +113,8 @@ def test_two_failures_raise(monkeypatch):
             cheap_model=cheap,
             dsn="postgresql://test",
         )
+
+    assert exc_info.value.sql == "DROP TABLE sales.sales"
 
 
 def test_empty_narration_falls_back(monkeypatch):

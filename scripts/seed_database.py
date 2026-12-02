@@ -1,8 +1,8 @@
 """Seed the Neon PostgreSQL database from the local CSV datasets.
 
 Usage:
-    python scripts/seed_database.py --dataset all
-    python scripts/seed_database.py --dataset olist --recreate
+    python -m scripts.seed_database --dataset all
+    python -m scripts.seed_database --dataset olist --recreate
 """
 
 from __future__ import annotations
@@ -42,6 +42,50 @@ CSV_TABLES: dict[str, tuple[tuple[str, str, bool], ...]] = {
     ),
 }
 
+DATE_COLUMNS: dict[str, dict[str, dict[str, str]]] = {
+    "sales": {
+        "sales": {"ORDERDATE": "timestamp"},
+    },
+    "olist": {
+        "orders": {
+            "order_purchase_timestamp": "timestamp",
+            "order_approved_at": "timestamp",
+            "order_delivered_carrier_date": "timestamp",
+            "order_delivered_customer_date": "timestamp",
+            "order_estimated_delivery_date": "timestamp",
+        },
+        "order_items": {"shipping_limit_date": "timestamp"},
+        "order_reviews": {
+            "review_creation_date": "timestamp",
+            "review_answer_timestamp": "timestamp",
+        },
+    },
+    "wrs": {
+        "appointments": {
+            "appointment_date": "date",
+            "checked_in_time": "timestamp",
+            "checked_out_time": "timestamp",
+            "created_date": "timestamp",
+        },
+        "diagnoses": {"onset_date": "date", "created_date": "timestamp"},
+        "facilities": {"created_date": "timestamp"},
+        "insurance_plans": {"created_date": "timestamp"},
+        "lab_results": {
+            "collection_date": "timestamp",
+            "result_date": "timestamp",
+            "created_date": "timestamp",
+        },
+        "patients": {"date_of_birth": "date", "registration_date": "timestamp"},
+        "prescriptions": {
+            "prescription_date": "date",
+            "start_date": "date",
+            "end_date": "date",
+            "created_date": "timestamp",
+        },
+        "providers": {"hire_date": "date", "created_date": "timestamp"},
+    },
+}
+
 
 def map_dtype_to_sql(dtype) -> str:
     """Map a pandas dtype to a PostgreSQL column type."""
@@ -71,6 +115,17 @@ def load_frame(
     )
 
 
+def parse_dates(frame: pd.DataFrame, dataset_key: str, table: str) -> pd.DataFrame:
+    """Parse the known date and timestamp columns for one table."""
+    column_types = DATE_COLUMNS.get(dataset_key, {}).get(table, {})
+    for column, kind in column_types.items():
+        if column not in frame.columns:
+            continue
+        parsed = pd.to_datetime(frame[column], errors="coerce")
+        frame[column] = parsed.dt.date if kind == "date" else parsed
+    return frame
+
+
 def _table_exists(cursor, schema: str, table: str) -> bool:
     cursor.execute(
         """
@@ -83,9 +138,25 @@ def _table_exists(cursor, schema: str, table: str) -> bool:
     return cursor.fetchone() is not None
 
 
-def _create_table(cursor, schema: str, table: str, frame: pd.DataFrame) -> None:
+def _sql_type(column: str, dtype, date_types: dict[str, str]) -> str:
+    kind = date_types.get(column)
+    if kind == "date":
+        return "DATE"
+    if kind == "timestamp":
+        return "TIMESTAMP"
+    return map_dtype_to_sql(dtype)
+
+
+def _create_table(
+    cursor,
+    schema: str,
+    table: str,
+    frame: pd.DataFrame,
+    date_types: dict[str, str] | None = None,
+) -> None:
+    date_types = date_types or {}
     column_defs = ", ".join(
-        f"{column} {map_dtype_to_sql(dtype)}"
+        f"{column} {_sql_type(column, dtype, date_types)}"
         for column, dtype in zip(frame.columns, frame.dtypes)
     )
     cursor.execute(f"CREATE TABLE {schema}.{table} ({column_defs})")
@@ -106,13 +177,15 @@ def seed_dataset(cursor, dataset_key: str, *, recreate: bool) -> None:
 
         encoding = "ISO-8859-1" if dataset_key == "sales" else "utf-8"
         frame = load_frame(path, drop_index=drop_index, encoding=encoding)
+        frame = parse_dates(frame, dataset_key, table)
         frame = frame.where(pd.notnull(frame), None)
+        date_types = DATE_COLUMNS.get(dataset_key, {}).get(table, {})
 
         if recreate:
             cursor.execute(f"DROP TABLE IF EXISTS {schema}.{table}")
-            _create_table(cursor, schema, table, frame)
+            _create_table(cursor, schema, table, frame, date_types)
         elif not _table_exists(cursor, schema, table):
-            _create_table(cursor, schema, table, frame)
+            _create_table(cursor, schema, table, frame, date_types)
         else:
             print(f"Skipping {schema}.{table}: table already exists.")
             continue

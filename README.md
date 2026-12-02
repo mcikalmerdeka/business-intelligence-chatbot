@@ -93,7 +93,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 The app expects the data to exist in Neon. The seed script creates the `sales`, `olist`, and `wrs` schemas and loads the CSVs:
 
 ```bash
-uv run python scripts/seed_database.py --dataset all
+uv run python -m scripts.seed_database --dataset all
 ```
 
 Use `--recreate` to drop and recreate existing tables. Without it, existing tables are skipped.

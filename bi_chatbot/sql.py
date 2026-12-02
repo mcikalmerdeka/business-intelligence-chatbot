@@ -67,6 +67,28 @@ def _blank(segment: str) -> str:
     return "".join("\n" if char == "\n" else " " for char in segment)
 
 
+def _scan_quoted(sql: str, quote_index: int, *, backslash: bool = False) -> int:
+    """Return the index just past the closing quote."""
+    length = len(sql)
+    index = quote_index + 1
+    while index < length:
+        if backslash and sql[index] == "\\":
+            index += 2
+            continue
+        if sql[index] == "'":
+            if index + 1 < length and sql[index + 1] == "'":
+                index += 2
+                continue
+            return index + 1
+        index += 1
+    return length
+
+
+def _is_prefix(sql: str, index: int) -> bool:
+    """True when a string prefix starts a token rather than an identifier."""
+    return index == 0 or not (sql[index - 1].isalnum() or sql[index - 1] == "_")
+
+
 def _mask_literals_and_comments(sql: str) -> str:
     """Blank strings, quoted identifiers, dollar quotes, and comments.
 
@@ -103,16 +125,20 @@ def _mask_literals_and_comments(sql: str) -> str:
             index = end
             continue
 
+        if char in "Ee" and index + 1 < length and sql[index + 1] == "'" and _is_prefix(sql, index):
+            end = _scan_quoted(sql, index + 1, backslash=True)
+            parts.append(_blank(sql[index:end]))
+            index = end
+            continue
+
+        if sql.startswith("U&'", index) and _is_prefix(sql, index):
+            end = _scan_quoted(sql, index + 2, backslash=True)
+            parts.append(_blank(sql[index:end]))
+            index = end
+            continue
+
         if char == "'":
-            end = index + 1
-            while end < length:
-                if sql[end] == "'":
-                    if end + 1 < length and sql[end + 1] == "'":
-                        end += 2
-                        continue
-                    end += 1
-                    break
-                end += 1
+            end = _scan_quoted(sql, index)
             parts.append(_blank(sql[index:end]))
             index = end
             continue

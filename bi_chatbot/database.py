@@ -7,7 +7,11 @@ from dataclasses import dataclass
 
 import psycopg2
 
-from .config import MAX_RESULT_ROWS, STATEMENT_TIMEOUT_MS
+from .config import (
+    CONNECT_TIMEOUT_SECONDS,
+    MAX_RESULT_ROWS,
+    STATEMENT_TIMEOUT_MS,
+)
 from .logging_config import get_logger
 
 logger = get_logger("database")
@@ -38,6 +42,26 @@ class QueryResult:
     duration_ms: int
 
 
+def _close_resources(cursor, connection, *, rollback: bool) -> None:
+    """Close resources without masking the original failure."""
+    if cursor is not None:
+        try:
+            cursor.close()
+        except Exception:
+            logger.warning("Could not close the database cursor", exc_info=True)
+
+    if connection is not None:
+        if rollback:
+            try:
+                connection.rollback()
+            except Exception:
+                logger.warning("Could not roll back the transaction", exc_info=True)
+        try:
+            connection.close()
+        except Exception:
+            logger.warning("Could not close the database connection", exc_info=True)
+
+
 def check_connection(dsn: str | None) -> ConnectionStatus:
     """Check the DSN and report latency plus server version."""
     if not dsn:
@@ -50,7 +74,7 @@ def check_connection(dsn: str | None) -> ConnectionStatus:
     connection = None
     cursor = None
     try:
-        connection = psycopg2.connect(dsn)
+        connection = psycopg2.connect(dsn, connect_timeout=CONNECT_TIMEOUT_SECONDS)
         cursor = connection.cursor()
         cursor.execute("SELECT version()")
         row = cursor.fetchone()
@@ -71,10 +95,7 @@ def check_connection(dsn: str | None) -> ConnectionStatus:
             latency_ms=latency,
         )
     finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None:
-            connection.close()
+        _close_resources(cursor, connection, rollback=False)
 
 
 def execute_read_only(
@@ -94,7 +115,7 @@ def execute_read_only(
     started = time.perf_counter()
 
     try:
-        connection = psycopg2.connect(dsn)
+        connection = psycopg2.connect(dsn, connect_timeout=CONNECT_TIMEOUT_SECONDS)
         connection.set_session(readonly=True, autocommit=False)
         cursor = connection.cursor()
 
@@ -130,8 +151,5 @@ def execute_read_only(
         logger.exception("Query execution failed")
         raise QueryExecutionError(f"Query failed: {exc}") from exc
     finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None:
-            connection.rollback()
-            connection.close()
+        _close_resources(cursor, connection, rollback=True)
+

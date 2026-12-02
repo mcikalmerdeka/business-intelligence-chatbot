@@ -78,7 +78,6 @@ def clear_chat() -> None:
 
 def render_sidebar() -> Settings:
     with st.sidebar:
-        st.caption("Dataset")
         dataset_key = st.selectbox(
             "Dataset",
             list(config.DATASETS),
@@ -114,7 +113,6 @@ def render_sidebar() -> Settings:
                 "Claude alone."
             )
 
-        st.caption("Model")
         model_label = st.selectbox("Model", list(models.MODELS), key="model_choice")
         model_spec = models.MODELS[model_label]
 
@@ -140,7 +138,11 @@ def render_sidebar() -> Settings:
 
         status = get_connection_status(config.get_secret("DATABASE_URL"))
         if status.ok:
-            st.caption(f":material/check_circle: Connected · {status.latency_ms} ms")
+            version = (status.server_version or "").split(",")[0][:40]
+            detail = f"{status.latency_ms} ms"
+            if version:
+                detail = f"{version} · {detail}"
+            st.caption(f":material/check_circle: Connected · {detail}")
         else:
             st.caption(f":material/error: {status.message}")
 

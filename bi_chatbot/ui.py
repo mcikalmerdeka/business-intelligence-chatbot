@@ -11,10 +11,26 @@ from typing import Literal
 import pandas as pd
 import streamlit as st
 
+from .config import MAX_RESULT_ROWS
 from .database import QueryResult
 
 _TEMPORAL_NAME = re.compile(r"year|month|quarter|date|period", re.IGNORECASE)
 _NUMERIC_TYPES = (int, float, Decimal)
+
+
+def _unique_columns(columns) -> list[str]:
+    """Make duplicate SQL column names safe for pandas indexing."""
+    seen: dict[str, int] = {}
+    result: list[str] = []
+    for column in columns:
+        name = str(column)
+        if name in seen:
+            seen[name] += 1
+            result.append(f"{name}_{seen[name]}")
+        else:
+            seen[name] = 0
+            result.append(name)
+    return result
 
 
 @dataclass(frozen=True)
@@ -29,20 +45,21 @@ def result_dataframe(result: QueryResult) -> pd.DataFrame:
     """Build a display dataframe and coerce Decimal columns to numeric."""
     frame = pd.DataFrame(
         [tuple(row) for row in result.rows],
-        columns=list(result.columns),
+        columns=_unique_columns(result.columns),
     )
 
-    for column in frame.columns:
-        if frame[column].dtype != object:
+    for position in range(len(frame.columns)):
+        series = frame.iloc[:, position]
+        if series.dtype != object:
             continue
-        values = frame[column].dropna()
+        values = series.dropna()
         if values.empty:
             continue
         if all(isinstance(value, _NUMERIC_TYPES) and not isinstance(value, bool) for value in values):
-            frame[column] = frame[column].map(
+            series = series.map(
                 lambda value: float(value) if isinstance(value, Decimal) else value
             )
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            frame.iloc[:, position] = pd.to_numeric(series, errors="coerce")
 
     return frame
 
@@ -130,20 +147,22 @@ def render_result_card(message: dict) -> None:
         duration_ms=int(message.get("duration_ms", 0)),
     )
     frame = result_dataframe(result)
+    message_id = str(message.get("message_id", "current"))
 
     with st.container(border=True):
         caption = f"{result.row_count:,} rows · {format_duration(result.duration_ms)}"
         if result.truncated:
-            caption += " · showing the first 500"
+            caption += f" · showing the first {MAX_RESULT_ROWS}"
         st.caption(caption)
 
         st.dataframe(frame, hide_index=True, width="stretch")
 
         spec = chart_spec(frame)
         if spec is not None:
-            chart_data = frame.head(100)
             if spec.kind == "bar":
-                chart_data = chart_data.sort_values(spec.y, ascending=False).head(100)
+                chart_data = frame.sort_values(spec.y, ascending=False).head(100)
+            else:
+                chart_data = frame.head(100)
             st.caption(spec.caption)
             if spec.kind == "bar":
                 st.bar_chart(chart_data, x=spec.x, y=spec.y)
@@ -157,6 +176,7 @@ def render_result_card(message: dict) -> None:
             file_name=f"{dataset_key}_{result.row_count}_rows.csv",
             mime="text/csv",
             icon=":material/download:",
+            key=f"download_{message_id}",
         )
 
 
