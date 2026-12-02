@@ -52,12 +52,12 @@ class UnsafeQueryError(Exception):
 def clean_sql(text: str) -> str:
     """Extract SQL from a model response and strip fences or trailing semicolons."""
     cleaned = text.strip()
-    fenced = re.search(r"```(?:sql)?\s*(.*?)```", cleaned, re.S | re.I)
+    fenced = re.search(r"```(?:sql)?\s*(.*?)```", cleaned, re.DOTALL | re.IGNORECASE)
     if fenced:
         cleaned = fenced.group(1)
 
     cleaned = cleaned.strip()
-    cleaned = re.sub(r"^sql\s*\n", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"^sql\s*\n", "", cleaned, flags=re.IGNORECASE)
     cleaned = cleaned.rstrip().rstrip(";").rstrip()
     return cleaned
 
