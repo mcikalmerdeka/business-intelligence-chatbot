@@ -7,10 +7,33 @@ import streamlit as st
 from ..config import DatasetSpec
 
 
-def render_onboarding(dataset: DatasetSpec) -> str | None:
-    """Render the dataset card and return a selected suggested question."""
-    selected: str | None = None
+def _queue_suggestion() -> None:
+    """Move the selected pill into pending state and clear the widget."""
+    choice = st.session_state.get("suggestion_choice")
+    if choice:
+        st.session_state.pending_prompt = choice
+        st.session_state.suggestion_choice = None
 
+
+def _render_question_pills(dataset: DatasetSpec, can_chat: bool) -> None:
+    st.pills(
+        "Suggested questions",
+        dataset.example_questions,
+        label_visibility="collapsed",
+        key="suggestion_choice",
+        on_change=_queue_suggestion,
+        disabled=not can_chat,
+    )
+
+
+def render_suggestions(dataset: DatasetSpec, can_chat: bool) -> None:
+    """Render a compact suggestions block after the conversation has started."""
+    with st.expander("Suggested questions", icon=":material/lightbulb:"):
+        _render_question_pills(dataset, can_chat)
+
+
+def render_onboarding(dataset: DatasetSpec, can_chat: bool) -> None:
+    """Render the dataset card, suggested questions, and workflow guidance."""
     with st.container(border=True):
         st.subheader(dataset.label)
         st.caption(dataset.description)
@@ -32,11 +55,7 @@ def render_onboarding(dataset: DatasetSpec) -> str | None:
                 color="violet",
             )
 
-        selected = st.pills(
-            "Suggested questions",
-            dataset.example_questions,
-            label_visibility="collapsed",
-        )
+        _render_question_pills(dataset, can_chat)
 
         with st.expander("More example questions", icon=":material/lightbulb:"):
             st.markdown("**Try these**")
@@ -54,5 +73,3 @@ def render_onboarding(dataset: DatasetSpec) -> str | None:
                 "4. **Execute read-only** with a statement timeout and row cap.\n"
                 "5. **Summarize** the rows and show the SQL and schema evidence."
             )
-
-    return selected

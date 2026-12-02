@@ -137,6 +137,11 @@ def format_duration(milliseconds: int) -> str:
     return f"{milliseconds / 1000:.1f} s"
 
 
+def escape_currency(text: str) -> str:
+    """Escape dollar signs so Streamlit Markdown does not parse currency as LaTeX."""
+    return re.sub(r"(?<!\\)\$", r"\\$", text)
+
+
 def render_result_card(message: dict) -> None:
     """Render a stored assistant turn's result set, chart, and CSV."""
     result = QueryResult(

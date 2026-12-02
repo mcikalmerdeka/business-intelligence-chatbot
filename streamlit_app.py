@@ -46,6 +46,7 @@ def init_session_state() -> None:
     )
     st.session_state.setdefault("model_choice", config.DEFAULT_MODEL)
     st.session_state.setdefault("effort", config.DEFAULT_EFFORT)
+    st.session_state.setdefault("pending_prompt", None)
 
 
 @st.cache_data(ttl="60s")
@@ -73,6 +74,8 @@ def get_language_model(model_label: str, effort_label: str):
 
 def clear_chat() -> None:
     st.session_state.messages = []
+    st.session_state.pending_prompt = None
+    st.session_state.suggestion_choice = None
     st.toast("Chat cleared")
 
 
@@ -88,6 +91,8 @@ def render_sidebar() -> Settings:
 
         if st.session_state.get("active_dataset") != dataset_key:
             st.session_state.messages = []
+            st.session_state.pending_prompt = None
+            st.session_state.pop("suggestion_choice", None)
             st.session_state.active_dataset = dataset_key
             st.session_state.schema_mode = dataset.default_schema_mode
             st.rerun()

@@ -12,8 +12,8 @@ from ..database import DatabaseError
 from ..logging_config import get_logger
 from ..pipeline import PipelineError, ask_database
 from ..schema import SchemaError
-from ..ui import render_result_card, render_schema_context, render_sql
-from .onboarding import render_onboarding
+from ..ui import escape_currency, render_result_card, render_schema_context, render_sql
+from .onboarding import render_onboarding, render_suggestions
 
 logger = get_logger("chat")
 
@@ -63,7 +63,7 @@ def _process_prompt(
             return
 
         status.update(label="Answer ready", state="complete")
-        st.markdown(result.answer)
+        st.markdown(escape_currency(result.answer))
         st.caption(
             f"{st.session_state.model_choice} · "
             f"{st.session_state.effort} · {result.schema_mode}"
@@ -110,7 +110,7 @@ def render_chat(
         if message["role"] == "assistant" and not message.get("message_id"):
             message["message_id"] = uuid.uuid4().hex
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            st.markdown(escape_currency(message["content"]))
             if message["role"] == "assistant" and message.get("sql"):
                 render_result_card(message)
                 render_sql(message["sql"])
@@ -118,21 +118,25 @@ def render_chat(
                     render_schema_context(message["schema_chunks"])
 
     if not st.session_state.messages:
-        suggestion = render_onboarding(dataset)
-        if suggestion:
-            if can_chat:
-                _process_prompt(
-                    suggestion,
-                    dataset,
-                    schema_mode,
-                    schema_index,
-                    sql_model,
-                    cheap_model,
-                )
-            else:
-                st.caption(
-                    "Configure the selected model's API key before running a question."
-                )
+        render_onboarding(dataset, can_chat)
+    else:
+        render_suggestions(dataset, can_chat)
+
+    pending_prompt = st.session_state.pop("pending_prompt", None)
+    if pending_prompt:
+        if can_chat:
+            _process_prompt(
+                pending_prompt,
+                dataset,
+                schema_mode,
+                schema_index,
+                sql_model,
+                cheap_model,
+            )
+        else:
+            st.caption(
+                "Configure the selected model's API key before running a question."
+            )
 
     prompt = st.chat_input(
         "Ask a question about this dataset.",

@@ -8,17 +8,6 @@ from bi_chatbot.pipeline import PipelineResult
 APP_PATH = Path(__file__).resolve().parents[1] / "streamlit_app.py"
 
 
-def _chat_harness():
-    import streamlit as st
-
-    from bi_chatbot.config import DATASETS
-    from bi_chatbot.views.chat import render_chat
-
-    st.session_state.setdefault("model_choice", "GPT-6 Luna")
-    st.session_state.setdefault("effort", "Low")
-    render_chat(DATASETS["sales"], "Full schema", None, object(), object(), True)
-
-
 def _assistant_turn(content: str, message_id: str) -> dict:
     return {
         "role": "assistant",
@@ -136,34 +125,73 @@ def test_two_same_row_count_turns_do_not_collide(monkeypatch):
     assert not app.exception
 
 
-def test_suggestion_keeps_chat_input_and_answer_visible(monkeypatch):
+def test_history_escapes_currency_for_markdown(monkeypatch):
+    configured_env(monkeypatch)
+    app = AppTest.from_file(str(APP_PATH), default_timeout=60)
+    app.session_state["dataset"] = "sales"
+    app.session_state["active_dataset"] = "sales"
+    app.session_state["schema_mode"] = "Full schema"
+    app.session_state["messages"] = [
+        {"role": "user", "content": "Total sales?"},
+        _assistant_turn("Sales were **$3,468** in 2003", "turn-currency"),
+    ]
+    app.run()
+
+    assert not app.exception
+    assert any(r"\$3,468" in str(markdown.value) for markdown in app.markdown)
+
+
+def test_pending_suggestions_run_and_templates_remain(monkeypatch):
     import bi_chatbot.views.chat as chat_view
 
-    def fake_ask(*args, **kwargs):
+    def fake_ask(prompt, **kwargs):
         return PipelineResult(
-            answer="The answer",
+            answer=f"answered: {prompt}",
             sql="SELECT 1 AS n",
             columns=("n",),
             rows=((1,),),
             row_count=1,
             truncated=False,
             duration_ms=5,
-            standalone_question="How many?",
+            standalone_question=prompt,
             schema_mode="Full schema",
             schema_chunks=(),
         )
 
-    monkeypatch.setattr(chat_view, "render_onboarding", lambda dataset: "How many?")
+    configured_env(monkeypatch)
     monkeypatch.setattr(chat_view, "ask_database", fake_ask)
 
-    app = AppTest.from_function(_chat_harness, default_timeout=60)
+    app = AppTest.from_file(str(APP_PATH), default_timeout=60)
+    app.session_state["dataset"] = "sales"
+    app.session_state["active_dataset"] = "sales"
+    app.session_state["schema_mode"] = "Full schema"
+    app.session_state["pending_prompt"] = "First template"
     app.run()
 
     assert not app.exception
     assert app.chat_input
-    assert any("The answer" in str(markdown.value) for markdown in app.markdown)
-    assert app.status
+    assert any("answered: First template" in str(markdown.value) for markdown in app.markdown)
+    assert any(group.label == "Suggested questions" for group in app.button_group)
     assert all(
-        "The answer" not in str(getattr(child, "value", ""))
+        "answered:" not in str(getattr(child, "value", ""))
         for child in app.status[0].children.values()
     )
+
+    # A second template question after the first answer: start a fresh AppTest
+    # with the first turn already in history (AppTest cannot serialize a
+    # single-select pill widget with a None value across runs).
+    second = AppTest.from_file(str(APP_PATH), default_timeout=60)
+    second.session_state["dataset"] = "sales"
+    second.session_state["active_dataset"] = "sales"
+    second.session_state["schema_mode"] = "Full schema"
+    second.session_state["messages"] = list(app.session_state["messages"])
+    second.session_state["pending_prompt"] = "Second template"
+    second.run()
+
+    assert not second.exception
+    assert len(second.session_state["messages"]) == 4
+    assert any(
+        "answered: Second template" in str(markdown.value)
+        for markdown in second.markdown
+    )
+    assert any(group.label == "Suggested questions" for group in second.button_group)

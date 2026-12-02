@@ -4,7 +4,7 @@ from decimal import Decimal
 import pandas as pd
 
 from bi_chatbot.database import QueryResult
-from bi_chatbot.ui import chart_spec, result_dataframe
+from bi_chatbot.ui import chart_spec, escape_currency, result_dataframe
 
 
 def test_result_dataframe_coerces_decimal_and_keeps_order():
@@ -51,3 +51,12 @@ def test_result_dataframe_handles_duplicate_columns():
     )
     frame = result_dataframe(result)
     assert list(frame.columns) == ["id", "id_1"]
+
+
+def test_escape_currency_prevents_latex_parsing():
+    text = "**$3,468,268.62 in 2003** and **$4,578,386.04 in 2004**"
+    escaped = escape_currency(text)
+    assert escaped == (
+        r"**\$3,468,268.62 in 2003** and **\$4,578,386.04 in 2004**"
+    )
+    assert escape_currency(r"\$5") == r"\$5"
